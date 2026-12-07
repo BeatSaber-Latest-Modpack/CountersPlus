@@ -28,7 +28,6 @@ namespace CountersPlus.UI.FlowCoordinators
         [Inject] private MenuShockwave menuShockwave;
         [Inject] private PlayerDataModel playerDataModel;
         [Inject] private MainFlowCoordinator mainFlowCoordinator;
-        [Inject] private EnvironmentsListModel environmentsListModel;
 
         [Inject] private CountersPlusCreditsViewController credits;
         [Inject] private CountersPlusBlankViewController blank;
@@ -61,7 +60,7 @@ namespace CountersPlus.UI.FlowCoordinators
             // Make sure our menu persists through the transition
             gameScenesManager._neverUnloadScenes.Add("MenuCore");
 
-            menuTransitionsHelper._tutorialScenesTransitionSetupData.Init(playerDataModel.playerData.playerSpecificSettings, environmentsListModel, new GameplayAdditionalInformation());
+            menuTransitionsHelper._tutorialScenesTransitionSetupData.Init(playerDataModel.playerData.playerSpecificSettings, new GameplayAdditionalInformation());
 
             menuEnvironmentManager.ShowEnvironmentType(MenuEnvironmentManager.MenuEnvironmentType.None);
 
