@@ -15,31 +15,68 @@ namespace CountersPlus.Utils
         public VersionUtility()
         {
             // I could grab this straight from PluginMetadata but this is for cleanness.
-            PluginVersion = PluginManager.GetPlugin("Counters+").HVersion;
+            PluginVersion = PluginManager.GetPlugin("Counters+")?.HVersion ?? PluginVersion;
 
-            SharedCoroutineStarter.instance.StartCoroutine(GetBeatModsVersion());
+            // The update check is best-effort: it must never throw out of the constructor
+            // (this object is injected into the settings UI).
+            try
+            {
+                SharedCoroutineStarter.instance.StartCoroutine(GetBeatModsVersion());
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Logger.Debug($"Could not start version check: {e.Message}");
+            }
         }
 
+        // NOTE: This is the legacy BeatMods v1 endpoint. The BeatMods rewrite removed it
+        // (it now returns 404 NOT_FOUND), so this check is expected to fail; failures are
+        // logged at Debug level only and BeatModsVersion stays at 0.0.0 (treated as up to date).
         private IEnumerator GetBeatModsVersion()
         {
+            string responseText;
             using (UnityWebRequest www = UnityWebRequest.Get("https://beatmods.com/api/mods/37"))
             {
                 www.SetRequestHeader("User-Agent", $"Counters+/{PluginVersion}");
                 yield return www.SendWebRequest();
                 if (www.result != UnityWebRequest.Result.Success)
                 {
-                    Plugin.Logger.Error("Failed to download version info.");
+                    Plugin.Logger.Debug($"Version check unavailable ({www.responseCode} {www.error}); skipping update check.");
                     yield break;
                 }
-                BeatmodsResult result = JsonConvert.DeserializeObject<BeatmodsResult>(www.downloadHandler.text);
-                foreach (BeatmodsModVersionResult versionResult in result.mod.versions)
-                {
-                    if (versionResult.status != "verified") continue;
-                    BeatModsVersion = new Version(versionResult.modVersion);
-                    break;
-                }
+                responseText = www.downloadHandler?.text;
             }
+
+            Version latest = ParseLatestVerifiedVersion(responseText);
+            if (latest is null) yield break;
+
+            BeatModsVersion = latest;
             if (!HasLatestVersion) Plugin.Logger.Warn("Uh oh! We aren't up to date!");
+        }
+
+        private static Version ParseLatestVerifiedVersion(string json)
+        {
+            try
+            {
+                BeatmodsResult result = JsonConvert.DeserializeObject<BeatmodsResult>(json ?? string.Empty);
+                BeatmodsModVersionResult[] versions = result?.mod?.versions;
+                if (versions == null)
+                {
+                    Plugin.Logger.Debug("Version check returned no version info; skipping update check.");
+                    return null;
+                }
+                foreach (BeatmodsModVersionResult versionResult in versions)
+                {
+                    if (versionResult == null || versionResult.status != "verified" || string.IsNullOrEmpty(versionResult.modVersion)) continue;
+                    return new Version(versionResult.modVersion);
+                }
+                return null;
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Logger.Debug($"Could not parse version info: {e.Message}");
+                return null;
+            }
         }
 
 
