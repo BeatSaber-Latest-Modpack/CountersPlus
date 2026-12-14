@@ -95,6 +95,14 @@ namespace CountersPlus.Custom
                 return false;
             }
 
+            // Assembly.GetType returns null instead of throwing when the type doesn't exist.
+            // Letting it through makes the menu installer bind a null type, which breaks the whole menu scene.
+            if (typeToLoad == null)
+            {
+                InvalidMessage = $"Type {location} was not found in {meta.Name}";
+                return false;
+            }
+
             return true;
         }
     }
